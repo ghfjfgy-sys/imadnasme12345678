@@ -13,8 +13,8 @@
 <header class="brand"><div class="logo">↥</div><div><h1>QuickDrop</h1><p>Private file handoff · simple and fast</p></div></header>
 <section class="panel">
 <div class="eyebrow">FILE TRANSFER</div><h2>Send a file.<br>Get it when you need it.</h2>
-<p class="sub">Upload a file up to 25 MB and create a share link. Keep the link private — anyone who has it can download the file.</p>
-<div id="drop" class="drop" role="button" tabindex="0"><div class="cloud">☁️</div><strong>Choose a file to upload</strong><small>Tap here · Maximum size 25 MB</small><input id="pick" type="file" hidden></div>
+<p class="sub">Upload a file up to 50 MB and create a share link. Keep the link private — anyone who has it can download the file.</p>
+<div id="drop" class="drop" role="button" tabindex="0"><div class="cloud">☁️</div><strong>Choose a file to upload</strong><small>Tap here · Maximum size 50 MB</small><input id="pick" type="file" hidden></div>
 <div id="filename" class="file">No file selected</div>
 <button id="upload" class="btn" disabled>Upload file</button>
 <div class="progress hidden" id="progress"><div class="bar" id="bar"></div></div>
@@ -30,7 +30,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);let file=null,shareUrl="";
 const choose=()=> $('pick').click();
 $('drop').onclick=choose;$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}};
-$('pick').onchange=e=>{file=e.target.files[0]||null;$('filename').textContent=file?file.name+' · '+(file.size/1048576).toFixed(2)+' MB':'No file selected';$('upload').disabled=!file||file.size>25*1024*1024;$('status').textContent=file&&file.size>25*1024*1024?'This file exceeds the 25 MB limit.':'';$('result').classList.add('hidden')};
+$('pick').onchange=e=>{file=e.target.files[0]||null;$('filename').textContent=file?file.name+' · '+(file.size/1048576).toFixed(2)+' MB':'No file selected';$('upload').disabled=!file||file.size>50*1024*1024;$('status').textContent=file&&file.size>50*1024*1024?'This file exceeds the 50 MB limit.':'';$('result').classList.add('hidden')};
 $('upload').onclick=async()=>{if(!file)return;$('upload').disabled=true;$('progress').classList.remove('hidden');$('bar').style.width='12%';$('status').textContent='Uploading…';
 try{const id=crypto.randomUUID(),safeName=file.name.replace(/[^\w.() -]/g,'_').slice(0,100)||'file';const path=id+'/'+safeName;
 const {error}=await db.storage.from('quickdrop').upload(path,file,{cacheControl:'3600',upsert:false});if(error)throw error;
