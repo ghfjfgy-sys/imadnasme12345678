@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickDrop — Send files simply</title>
+<meta name="theme-color" content="#101827">
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#284b72 0,transparent 55%),#0b1220;color:#edf4ff;display:grid;place-items:center;padding:24px}.wrap{width:min(100%,560px)}.brand{display:flex;align-items:center;gap:12px;margin:0 0 28px}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#62e6c5,#4c8cff);display:grid;place-items:center;color:#071521;font-size:23px;font-weight:900}.brand h1{font-size:21px;margin:0}.brand p{margin:3px 0 0;color:#9fb1ca;font-size:13px}.panel{background:#121e30;border:1px solid #293c55;border-radius:25px;padding:26px;box-shadow:0 25px 80px #0006}.eyebrow{font-size:11px;letter-spacing:1.6px;color:#75ddc3;font-weight:800}.panel h2{font-size:27px;line-height:1.15;margin:10px 0}.sub{color:#a9bad0;line-height:1.55;font-size:14px}.drop{margin:22px 0 14px;border:1.5px dashed #496783;border-radius:19px;padding:28px 16px;text-align:center;background:#17283b;cursor:pointer}.drop:focus{outline:2px solid #67e3c4}.drop strong{display:block;margin:10px 0 5px}.drop small{color:#9db1c9}.cloud{font-size:34px}.btn{border:0;border-radius:13px;padding:14px 18px;font-weight:800;background:#6be0c1;color:#082018;cursor:pointer;width:100%;font-size:15px}.btn:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#243951;color:#e6f1ff;margin-top:10px}.file{font-size:13px;color:#c5d5e8;overflow-wrap:anywhere;margin:12px 0}.progress{height:7px;background:#26384d;border-radius:9px;overflow:hidden;margin:16px 0}.bar{height:100%;width:0;background:#6be0c1;transition:width .2s}.status{font-size:13px;color:#b9c9dc;min-height:20px;margin-top:13px}.hint{font-size:11px;color:#8499b4;line-height:1.5;margin-top:18px}.hidden{display:none!important}a{color:#80e6ce}.foot{text-align:center;color:#7e92ac;font-size:11px;margin:18px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body><main class="wrap">
+<header class="brand"><div class="logo">↥</div><div><h1>QuickDrop</h1><p>Private file handoff · simple and fast</p></div></header>
+<section class="panel">
+<div class="eyebrow">FILE TRANSFER</div><h2>Send a file.<br>Get it when you need it.</h2>
+<p class="sub">Upload a file up to 25 MB and create a share link. Keep the link private — anyone who has it can download the file.</p>
+<div id="drop" class="drop" role="button" tabindex="0"><div class="cloud">☁️</div><strong>Choose a file to upload</strong><small>Tap here · Maximum size 25 MB</small><input id="pick" type="file" hidden></div>
+<div id="filename" class="file">No file selected</div>
+<button id="upload" class="btn" disabled>Upload file</button>
+<div class="progress hidden" id="progress"><div class="bar" id="bar"></div></div>
+<div id="status" class="status" role="status"></div>
+<div id="result" class="hidden"><button id="copy" class="btn secondary">Copy download link</button><a id="download" class="btn secondary" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener">Download file</a></div>
+<p class="hint">Files are stored in a private bucket. The generated download link is time-limited (24 hours). Do not upload sensitive or illegal content. This demo does not automatically erase expired files; storage cleanup must be configured separately.</p>
+</section><div class="foot">QuickDrop · Built for easy file sharing</div>
+</main>
+<script>
+const SUPABASE_URL="https://lrjdtiibkjfqcawgaqdo.supabase.co";
+const SUPABASE_KEY="sb_publishable_sL_WgniOYzHhwVvwQgDkyg_GPF3XIXT";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);let file=null,shareUrl="";
+const choose=()=> $('pick').click();
+$('drop').onclick=choose;$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}};
+$('pick').onchange=e=>{file=e.target.files[0]||null;$('filename').textContent=file?file.name+' · '+(file.size/1048576).toFixed(2)+' MB':'No file selected';$('upload').disabled=!file||file.size>25*1024*1024;$('status').textContent=file&&file.size>25*1024*1024?'This file exceeds the 25 MB limit.':'';$('result').classList.add('hidden')};
+$('upload').onclick=async()=>{if(!file)return;$('upload').disabled=true;$('progress').classList.remove('hidden');$('bar').style.width='12%';$('status').textContent='Uploading…';
+try{const id=crypto.randomUUID(),safeName=file.name.replace(/[^\w.() -]/g,'_').slice(0,100)||'file';const path=id+'/'+safeName;
+const {error}=await db.storage.from('quickdrop').upload(path,file,{cacheControl:'3600',upsert:false});if(error)throw error;
+$('bar').style.width='75%';const {data,error:signError}=await db.storage.from('quickdrop').createSignedUrl(path,86400,{download:safeName});if(signError)throw signError;
+shareUrl=data.signedUrl;$('download').href=shareUrl;$('result').classList.remove('hidden');$('bar').style.width='100%';$('status').textContent='Upload complete. Your link is ready for 24 hours.';$('copy').onclick=async()=>{await navigator.clipboard.writeText(shareUrl);$('status').textContent='Download link copied.'};
+}catch(e){$('status').textContent='Upload failed: '+(e.message||'Please try again.');$('bar').style.width='0%'}finally{$('upload').disabled=false}};
+</script></body></html>
