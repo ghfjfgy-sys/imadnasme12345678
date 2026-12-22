@@ -1,0 +1,45 @@
+name: Upload iDroid APK to QuickDrop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/upload-idroid.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download iDroid v0.12.0 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/tiann/iDroid/releases/download/v0.12.0/iDroid-v0.12.0.apk" \
+            -o iDroid-v0.12.0.apk
+          test -s iDroid-v0.12.0.apk
+          echo "Downloaded APK size: $(du -h iDroid-v0.12.0.apk | cut -f1)"
+
+      - name: Upload APK to Supabase Storage (QuickDrop bucket)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::error::Set repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first."
+            exit 1
+          fi
+
+          curl -fL --retry 3 --retry-delay 2 \
+            -X POST "${SUPABASE_URL}/storage/v1/object/quickdrop/iDroid-v0.12.0.apk" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" \
+            --data-binary "@iDroid-v0.12.0.apk"
+
+          echo "Upload completed: iDroid-v0.12.0.apk"
