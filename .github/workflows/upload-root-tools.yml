@@ -1,0 +1,58 @@
+name: Upload KernelSU and DFReroot APKs to QuickDrop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/upload-root-tools.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download KernelSU v3.3.2 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk" \
+            -o KernelSU_v3.3.2_32767-release.apk
+          test -s KernelSU_v3.3.2_32767-release.apk
+          echo "KernelSU APK size: $(du -h KernelSU_v3.3.2_32767-release.apk | cut -f1)"
+
+      - name: Download DFReroot v2.2.0 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/polygraphene/DFReroot/releases/download/v2.2.0/df_reroot_v2.2.0.apk" \
+            -o df_reroot_v2.2.0.apk
+          test -s df_reroot_v2.2.0.apk
+          echo "DFReroot APK size: $(du -h df_reroot_v2.2.0.apk | cut -f1)"
+
+      - name: Upload both APKs to QuickDrop public bucket
+        env:
+          SUPABASE_URL: https://lrjdtiibkjfqcawgaqdo.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_sL_WgniOYzHhwVvwQgDkyg_GPF3XIXT
+        run: |
+          set -euo pipefail
+
+          curl -fL --retry 3 --retry-delay 2 \
+            -X POST "${SUPABASE_URL}/storage/v1/object/quickdrop/KernelSU_v3.3.2_32767-release.apk" \
+            -H "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" \
+            --data-binary "@KernelSU_v3.3.2_32767-release.apk"
+
+          curl -fL --retry 3 --retry-delay 2 \
+            -X POST "${SUPABASE_URL}/storage/v1/object/quickdrop/df_reroot_v2.2.0.apk" \
+            -H "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" \
+            --data-binary "@df_reroot_v2.2.0.apk"
+
+          echo "Both APK uploads returned successful HTTP responses."
