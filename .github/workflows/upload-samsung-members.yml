@@ -1,0 +1,40 @@
+name: Upload Samsung Members APK to QuickDrop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/upload-samsung-members.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Samsung Members 5.8.30.9 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-members/samsung-members-5-8-30-9-release/samsung-members-5-8-30-9-android-apk-download/download/?key=b5025d114a9cefa639ddf0c730375a6e14ea265b" \
+            -o samsung-members-5.8.30.9.apk
+          test -s samsung-members-5.8.30.9.apk
+          file samsung-members-5.8.30.9.apk
+          echo "Downloaded size: $(du -h samsung-members-5.8.30.9.apk | cut -f1)"
+
+      - name: Upload APK to QuickDrop
+        env:
+          SUPABASE_URL: https://lrjdtiibkjfqcawgaqdo.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_sL_WgniOYzHhwVvwQgDkyg_GPF3XIXT
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            -X POST "${SUPABASE_URL}/storage/v1/object/quickdrop/samsung-members-5.8.30.9.apk" \
+            -H "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" \
+            --data-binary "@samsung-members-5.8.30.9.apk"
+          echo "Upload request completed successfully."
