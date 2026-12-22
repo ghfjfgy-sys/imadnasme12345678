@@ -38,7 +38,7 @@ jobs:
           if [ -n "$REQUESTED_FILE" ]; then
             FILE="$REQUESTED_FILE"
           else
-            FILE="$(jq -r '[.[] | select(.id != null and (.name | ascii_downcase | endswith(".apk"))] | first | .name // empty' /tmp/files.json)"
+            FILE="$(jq -r '[.[] | select(.id != null and (.name | ascii_downcase | endswith(".apk")))] | first | .name // empty' /tmp/files.json)"
           fi
 
           if [ -z "$FILE" ]; then
