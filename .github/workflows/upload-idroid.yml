@@ -23,21 +23,16 @@ jobs:
           test -s iDroid-v0.12.0.apk
           echo "Downloaded APK size: $(du -h iDroid-v0.12.0.apk | cut -f1)"
 
-      - name: Upload APK to Supabase Storage (QuickDrop bucket)
+      - name: Upload APK using the same public access as QuickDrop
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: https://lrjdtiibkjfqcawgaqdo.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_sL_WgniOYzHhwVvwQgDkyg_GPF3XIXT
         run: |
           set -euo pipefail
-          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
-            echo "::error::Set repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first."
-            exit 1
-          fi
-
           curl -fL --retry 3 --retry-delay 2 \
             -X POST "${SUPABASE_URL}/storage/v1/object/quickdrop/iDroid-v0.12.0.apk" \
-            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
-            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "x-upsert: true" \
             --data-binary "@iDroid-v0.12.0.apk"
