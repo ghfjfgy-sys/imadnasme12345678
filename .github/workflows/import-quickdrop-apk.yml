@@ -6,7 +6,7 @@ on:
       file_name:
         description: "Exact filename in QuickDrop (leave blank to import the newest APK)"
         required: false
-        default: ""
+        default: "1797977184482-160dd003-eba4-4459-a488-f72a69edc9d3-Samsung Members_5.8.30.9.apk"
 
 permissions:
   contents: write
