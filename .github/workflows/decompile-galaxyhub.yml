@@ -1,0 +1,64 @@
+name: Decompile GalaxyHub APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_path:
+        description: Repository path to the APK
+        required: true
+        default: imported-apks/GalaxyHub.apk
+
+permissions:
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Java, Node.js, apktool, unzip and utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk nodejs npm apktool unzip zip curl wget
+          java -version
+          node --version
+          npm --version
+          apktool --version
+
+      - name: Install Android SDK build-tools (zipalign)
+        uses: android-actions/setup-android@v3
+
+      - name: Install build-tools and locate zipalign
+        run: |
+          sdkmanager "platform-tools" "build-tools;35.0.0"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          "$ZIPALIGN" -h >/dev/null
+          echo "ZIPALIGN=$ZIPALIGN" >> "$GITHUB_ENV"
+          "$ZIPALIGN" -h | head -n 2
+
+      - name: Verify and decode APK
+        env:
+          APK_PATH: ${{ inputs.apk_path }}
+        run: |
+          test -f "$APK_PATH" || { echo "APK not found: $APK_PATH"; exit 1; }
+          mkdir -p work output
+          cp "$APK_PATH" work/original.apk
+          unzip -t work/original.apk
+          "$ZIPALIGN" -c -v 4 work/original.apk || true
+          apktool d -f work/original.apk -o output/GalaxyHub-decoded
+          echo "APK decoded. This workflow does not modify or resign the application."
+          find output/GalaxyHub-decoded -maxdepth 2 -type f | head -n 80
+
+      - name: Upload decoded APK project and original APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GalaxyHub-apktool-decoded
+          path: |
+            output/GalaxyHub-decoded/
+            work/original.apk
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 7
