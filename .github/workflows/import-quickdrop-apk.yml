@@ -1,0 +1,68 @@
+name: Import APK from QuickDrop
+
+on:
+  workflow_dispatch:
+    inputs:
+      file_name:
+        description: "Exact filename in QuickDrop (leave blank to import the newest APK)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  import-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and download APK from QuickDrop
+        env:
+          SUPABASE_URL: https://lrjdtiibkjfqcawgaqdo.supabase.co
+          SUPABASE_KEY: sb_publishable_sL_WgniOYzHhwVvwQgDkyg_GPF3XIXT
+          REQUESTED_FILE: ${{ inputs.file_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p imported-apks
+
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+            "$SUPABASE_URL/storage/v1/object/list/quickdrop" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{"prefix":"","limit":1000,"sortBy":{"column":"created_at","order":"desc"}}' \
+            -o /tmp/files.json
+
+          if [ -n "$REQUESTED_FILE" ]; then
+            FILE="$REQUESTED_FILE"
+          else
+            FILE="$(jq -r '[.[] | select(.id != null and (.name | ascii_downcase | endswith(".apk"))] | first | .name // empty' /tmp/files.json)"
+          fi
+
+          if [ -z "$FILE" ]; then
+            echo "No APK found in QuickDrop. Pass exact file_name in workflow_dispatch."
+            jq -r '.[].name' /tmp/files.json
+            exit 1
+          fi
+
+          echo "Selected QuickDrop object: $FILE"
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fL \
+            "$SUPABASE_URL/storage/v1/object/quickdrop/$FILE" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "apikey: $SUPABASE_KEY" \
+            -o imported-apks/GalaxyHub.apk
+
+          test -s imported-apks/GalaxyHub.apk
+          file imported-apks/GalaxyHub.apk
+          unzip -t imported-apks/GalaxyHub.apk >/dev/null
+
+      - name: Commit APK into repository
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add imported-apks/GalaxyHub.apk
+          git commit -m "Import APK from QuickDrop as GalaxyHub"
+          git push
